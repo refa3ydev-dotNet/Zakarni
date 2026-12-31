@@ -1,6 +1,8 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml.Media;
 using Zakarni.Core.Interfaces;
 using Zakarni.Core.Models;
 using Zakarni.Core.Services;
@@ -12,6 +14,12 @@ namespace Zakarni.UI.ViewModels;
 public partial class MainViewModel : ObservableObject
 {
     private static readonly TimeSpan PrayNow = TimeSpan.FromMinutes(5);
+
+    // Countdown tints, taken from the sky itself: clear day, sunset for the last hour, sunlight at the adhan
+    private static readonly SolidColorBrush Ample = new(ColorHelper.FromArgb(255, 0xBF, 0xE6, 0xDC));
+    private static readonly SolidColorBrush Soon = new(ColorHelper.FromArgb(255, 0xFF, 0xB3, 0x94));
+    private static readonly SolidColorBrush Adhan = new(ColorHelper.FromArgb(255, 0xFF, 0xD5, 0x8A));
+
     private static DateTime _lastHourReminder = DateTime.MinValue; // shared: the widget and main window both run this
 
     private readonly ISettingsService _settings;
@@ -29,6 +37,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _title = "";
     [ObservableProperty] private string _adhanLine = "";
     [ObservableProperty] private string _remaining = "";
+    [ObservableProperty] private Brush _countdownTint = Ample;
     [ObservableProperty] private string _clockLine = "";
     [ObservableProperty] private string _dateLine = "";
     [ObservableProperty] private string _locationText = "";
@@ -120,16 +129,18 @@ public partial class MainViewModel : ObservableObject
         Title = Loc.Prayer(shown);
         AdhanLine = shown == PrayerName.Sunrise
             ? Loc.T($"الساعة {Loc.Time(shownTime)}", $"At {Loc.Time(shownTime)}")
+            : isNow ? CalledAt(shownTime) + Loc.T($"، و{Loc.Prayer(next)} بعد {Loc.Duration(left)}", $", {Loc.Prayer(next)} in {Loc.Duration(left)}")
             : Loc.T($"الأذان الساعة {Loc.Time(shownTime)}", $"Adhan at {Loc.Time(shownTime)}");
         Remaining = isNow
-            ? Loc.T("حان الآن", "It is time")
+            ? AdhanNow
             : Loc.T($"باقي {Loc.Duration(left)}", $"{Loc.Duration(left)} left");
 
-        WidgetNote = isNow ? Loc.T("حان الآن وقت الصلاة", "It is time to pray")
+        WidgetNote = isNow ? CalledAt(shownTime)
             : left < TimeSpan.FromHours(1) && previous != PrayerName.Sunrise
                 ? Loc.T($"صليت {Loc.Prayer(previous)}؟", $"Did you pray {Loc.Prayer(previous)}?")
                 : Loc.Time(shownTime);
-        WidgetCountdown = isNow ? Loc.Time(shownTime) : Loc.Duration(left);
+        WidgetCountdown = isNow ? AdhanNow : Loc.Duration(left);
+        CountdownTint = isNow ? Adhan : left < TimeSpan.FromHours(1) ? Soon : Ample;
 
         foreach (var card in Prayers)
         {
@@ -138,6 +149,11 @@ public partial class MainViewModel : ObservableObject
         }
         Updated?.Invoke();
     }
+
+    private static string AdhanNow => Loc.T("الأذان الآن", "Adhan now");
+
+    /// <summary>Past tense, so a prayer that has just come in does not read as still ahead.</summary>
+    private static string CalledAt(DateTime time) => Loc.T($"أذّن الساعة {Loc.Time(time)}", $"Called at {Loc.Time(time)}");
 
     /// <summary>The prayers on either side of a moment, crossing midnight where needed.</summary>
     private static (PrayerName Previous, DateTime PreviousTime, PrayerName Next, DateTime NextTime) Around(PrayerTimeData data, DateTime now)

@@ -96,6 +96,17 @@
                         <TextBlock Text="{x:Bind l:Loc.T('الودجت دايمًا فوق النوافذ', 'Keep the widget above other windows')}" Style="{StaticResource BodyText}" VerticalAlignment="Center"/>
                         <ToggleSwitch IsOn="{x:Bind ViewModel.KeepFloatingWidgetAlwaysOnTop, Mode=TwoWay}" AutomationProperties.Name="{x:Bind l:Loc.T('الودجت دايمًا فوق النوافذ', 'Keep the widget above other windows')}" HorizontalAlignment="Right" VerticalAlignment="Center" OnContent="" OffContent="" MinWidth="0"/>
                     </Grid>
+                    <Grid MinHeight="58" ColumnSpacing="16" BorderBrush="{ThemeResource LineBrush}" BorderThickness="0,0,0,1">
+                        <TextBlock Text="{x:Bind l:Loc.T('أذكار وأدعية على الودجت', 'Thikr and duas on the widget')}" Style="{StaticResource BodyText}" VerticalAlignment="Center"/>
+                        <ComboBox SelectedIndex="{x:Bind ViewModel.ThikrIndex, Mode=TwoWay}" AutomationProperties.Name="{x:Bind l:Loc.T('أذكار وأدعية على الودجت', 'Thikr and duas on the widget')}" HorizontalAlignment="Right" VerticalAlignment="Center" Width="190" CornerRadius="8">
+                            <ComboBoxItem Content="{x:Bind l:Loc.T('مقفول', 'Off')}"/>
+                            <ComboBoxItem Content="{x:Bind l:Loc.T('كل ٥ دقايق', 'Every 5 minutes')}"/>
+                            <ComboBoxItem Content="{x:Bind l:Loc.T('كل ١٠ دقايق', 'Every 10 minutes')}"/>
+                            <ComboBoxItem Content="{x:Bind l:Loc.T('كل ربع ساعة', 'Every 15 minutes')}"/>
+                            <ComboBoxItem Content="{x:Bind l:Loc.T('كل نص ساعة', 'Every 30 minutes')}"/>
+                            <ComboBoxItem Content="{x:Bind l:Loc.T('كل ساعة', 'Every hour')}"/>
+                        </ComboBox>
+                    </Grid>
                 </StackPanel>
             </StackPanel>
             <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="16">

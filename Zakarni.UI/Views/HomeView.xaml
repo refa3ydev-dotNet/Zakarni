@@ -44,7 +44,7 @@
                     <TextBlock Text="{x:Bind ViewModel.AdhanLine, Mode=OneWay}" Style="{StaticResource BodyText}" Foreground="White" FontSize="20"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="0,22,0,0">
-                    <TextBlock Text="{x:Bind ViewModel.Remaining, Mode=OneWay}" Style="{StaticResource PageTitle}" Foreground="White" FontSize="34" Margin="0,0,0,10"/>
+                    <TextBlock Text="{x:Bind ViewModel.Remaining, Mode=OneWay}" Style="{StaticResource PageTitle}" Foreground="{x:Bind ViewModel.CountdownTint, Mode=OneWay}" FontSize="34" Margin="0,0,0,10"/>
                     <TextBlock Text="{x:Bind ViewModel.ClockLine, Mode=OneWay}" Style="{StaticResource BodyText}" Foreground="White" FontSize="17"/>
                     <TextBlock Text="{x:Bind ViewModel.DateLine, Mode=OneWay}" Style="{StaticResource BodyText}" Foreground="White" FontSize="17"/>
                 </StackPanel>

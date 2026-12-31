@@ -69,6 +69,7 @@ namespace Zakarni.UI
             UIDispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
             InitializeTrayIcon();
 
+            Services.GetRequiredService<ScheduleTimerService>().ThikrDue += () => UIDispatcher.TryEnqueue(ShowThikr);
             Services.GetRequiredService<ScheduleTimerService>().ReminderTriggered += (title, message) =>
                 UIDispatcher.TryEnqueue(() => TrayIcon?.ShowNotification(title, message));
 
@@ -167,6 +168,18 @@ namespace Zakarni.UI
             }
             FloatingWidget.AppWindow.Show();
             FloatingWidget.Activate();
+        }
+
+        /// <summary>Opens up the widget, or sends a notification when the widget is hidden.</summary>
+        private static void ShowThikr()
+        {
+            if (FloatingWidget is PrayerFloatingWidgetWindow { Visible: true } widget)
+            {
+                widget.ShowThikr();
+                return;
+            }
+            var thikr = Thikr.Next();
+            TrayIcon?.ShowNotification(Loc.T("ذكرني", "Zakarni"), Loc.T(thikr.Text, thikr.Meaning));
         }
 
         public static void HideFloatingWidget()

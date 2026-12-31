@@ -23,6 +23,9 @@ public class ScheduleTimerService
     /// <summary>Fired when a reminder is triggered.</summary>
     public event Action<string, string>? ReminderTriggered;
 
+    /// <summary>Fired when it is time to show a thikr or dua.</summary>
+    public event Action? ThikrDue;
+
     /// <summary>Fired every second with fresh prayer data (for UI updates).</summary>
     public event Action<PrayerTimeData>? Tick;
 
@@ -88,17 +91,14 @@ public class ScheduleTimerService
 
     private void CheckReminders(DateTime now, PrayerTimeData times)
     {
-        // 1. Pray for Prophet
+        // 1. Thikr and duas
         if (_settings.PrayForProphetEnabled)
         {
             var interval = TimeSpan.FromMinutes(_settings.PrayForProphetIntervalMinutes);
             if (now - _lastProphetReminder >= interval)
             {
                 _lastProphetReminder = now;
-                var title = _settings.CurrentLanguage == Language.Arabic ? "تذكير" : "Reminder";
-                var msg = _settings.CurrentLanguage == Language.Arabic ? "صلّ على النبي ﷺ" : "Pray for the Prophet ﷺ";
-                ReminderTriggered?.Invoke(title, msg);
-                _audioService.PlayNotificationSoundAsync();
+                ThikrDue?.Invoke(); // no sound: it would cut off an adhan that is playing
             }
         }
 

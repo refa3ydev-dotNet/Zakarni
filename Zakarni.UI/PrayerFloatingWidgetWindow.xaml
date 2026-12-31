@@ -1,4 +1,4 @@
-<Window
+﻿<Window
     x:Class="Zakarni.UI.PrayerFloatingWidgetWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -9,10 +9,23 @@
     xmlns:sky="using:Zakarni.UI.Sky"
     Title="Zakarni">
 
-    <Grid x:Name="Root" Background="{StaticResource NightBrush}" PointerPressed="OnPointerPressed" RequestedTheme="Dark">
+    <Grid x:Name="Root" Background="{StaticResource NightBrush}" PointerPressed="OnPointerPressed" PointerMoved="OnPointerMoved" PointerReleased="OnPointerReleased" PointerCaptureLost="OnPointerCaptureLost" PointerEntered="OnPointerEntered" PointerExited="OnPointerExited" RequestedTheme="Dark">
+        <!-- The taller sky, already full size behind the small one. The window only uncovers it: see HoldContent -->
+        <Image x:Name="OpenSky" Stretch="Fill" FlowDirection="LeftToRight" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed"/>
+        <Border x:Name="OpenShade" FlowDirection="LeftToRight" HorizontalAlignment="Center" VerticalAlignment="Top" Opacity="0">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Offset="0" Color="#4D081422"/>
+                    <GradientStop Offset="0.45" Color="#80081422"/>
+                    <GradientStop Offset="1" Color="#99081422"/>
+                </LinearGradientBrush>
+            </Border.Background>
+        </Border>
+
+        <Grid x:Name="Strip" Width="450" Height="72" HorizontalAlignment="Center" VerticalAlignment="Top">
         <Image x:Name="SkyPicture" Stretch="Fill" FlowDirection="LeftToRight"/>
         <!-- Darkens the sky behind the text and leaves the sun clear -->
-        <Border FlowDirection="LeftToRight">
+        <Border x:Name="RowShade" FlowDirection="LeftToRight">
             <Border.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                     <GradientStop Offset="0" Color="#8C081422"/>
@@ -24,7 +37,7 @@
             </Border.Background>
         </Border>
 
-        <Grid Padding="18,0,4,0" ColumnSpacing="12">
+        <Grid Height="72" VerticalAlignment="Top" Padding="18,0,4,0" ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
@@ -33,12 +46,13 @@
             </Grid.ColumnDefinitions>
             <TextBlock Text="{x:Bind ViewModel.Title, Mode=OneWay}" Style="{StaticResource PageTitle}" FontSize="21" Foreground="White" VerticalAlignment="Center"/>
             <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.WidgetNote, Mode=OneWay}" Style="{StaticResource BodyText}" FontSize="14" Foreground="White" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-            <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.WidgetCountdown, Mode=OneWay}" Style="{StaticResource StrongText}" FontSize="17" Foreground="White" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="2" Text="{x:Bind ViewModel.WidgetCountdown, Mode=OneWay}" Style="{StaticResource StrongText}" FontSize="17" Foreground="{x:Bind ViewModel.CountdownTint, Mode=OneWay}" VerticalAlignment="Center"/>
             <Button Grid.Column="3" Style="{StaticResource PlainButton}" Foreground="White" Padding="0" VerticalAlignment="Center" AutomationProperties.Name="{x:Bind l:Loc.T('خيارات', 'Options')}">
                 <FontIcon Glyph="&#xE712;" FontSize="15" Foreground="White"/>
                 <Button.Flyout>
                     <MenuFlyout>
                         <MenuFlyoutItem Text="{x:Bind l:Loc.T('فتح ذكرني', 'Open Zakarni')}" Command="{x:Bind ViewModel.ShowAppCommand}"/>
+                        <MenuFlyoutItem Text="{x:Bind l:Loc.T('اعرض ذكر دلوقتي', 'Show a thikr now')}" Click="OnShowThikr"/>
                         <MenuFlyoutItem Text="{x:Bind l:Loc.T('كتم الأذان القادم', 'Mute the next adhan')}" Command="{x:Bind ViewModel.MuteNextAdhanCommand}"/>
                         <MenuFlyoutSeparator/>
                         <MenuFlyoutItem Text="{x:Bind l:Loc.T('إغلاق ذكرني', 'Exit Zakarni')}" Command="{x:Bind ViewModel.ExitAppCommand}"/>
@@ -46,5 +60,11 @@
                 </Button.Flyout>
             </Button>
         </Grid>
+        </Grid>
+
+        <StackPanel x:Name="ThikrPanel" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,66,0,0" Spacing="4" Opacity="0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite">
+            <TextBlock x:Name="ThikrText" FlowDirection="RightToLeft" FontFamily="{StaticResource ThikrFont}" FontSize="28" LineHeight="48" Foreground="White" TextAlignment="Center" TextWrapping="WrapWholeWords"/>
+            <TextBlock x:Name="ThikrMeaning" FlowDirection="LeftToRight" Style="{StaticResource BodyText}" FontSize="14" Foreground="White" TextAlignment="Center" TextWrapping="WrapWholeWords"/>
+        </StackPanel>
     </Grid>
 </Window>

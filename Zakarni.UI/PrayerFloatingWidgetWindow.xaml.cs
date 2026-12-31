@@ -3,6 +3,7 @@ using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using System;
 using System.Runtime.InteropServices;
 using Windows.Graphics;
@@ -16,12 +17,6 @@ namespace Zakarni.UI
     {
         public ViewModels.MainViewModel ViewModel { get; }
 
-        [DllImport("user32.dll", CharSet = CharSet.Auto)]
-        private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
-
-        [DllImport("user32.dll")]
-        private static extern bool ReleaseCapture();
-
         [DllImport("user32.dll")]
         private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
 
@@ -30,9 +25,6 @@ namespace Zakarni.UI
 
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
-
-        private const uint WM_NCLBUTTONDOWN = 0x00A1;
-        private const uint HTCAPTION = 2;
 
         [DllImport("user32.dll")]
         private static extern bool SetWindowPos(IntPtr hWnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
@@ -61,17 +53,26 @@ namespace Zakarni.UI
             ViewModel = App.Services.GetRequiredService<ViewModels.MainViewModel>();
             var settings = App.Services.GetRequiredService<ISettingsService>();
             InitializeComponent();
+            _closeTimer = DispatcherQueue.CreateTimer();
+            _closeTimer.IsRepeating = false;
+            _closeTimer.Tick += (_, _) => CloseThikr();
 
             ExtendsContentIntoTitleBar = true;
 
             ConfigureWindowChrome(settings.KeepFloatingWidgetAlwaysOnTop);
             ResizeWindow();
+            HoldContent();
             SetWindowIcon();
             PositionAtTopCenter();
             ApplySettings();
             ViewModel.Updated += DrawSky;
 
-            Closed += (s, e) => ViewModel.Deactivate();
+            Closed += (s, e) =>
+            {
+                ViewModel.Deactivate();
+                CompositionTarget.Rendering -= OnFrame;
+                _closeTimer.Stop();
+            };
         }
 
         public void ApplySettings()
@@ -185,18 +186,6 @@ namespace Zakarni.UI
             }
             catch
             {
-            }
-        }
-
-        private void OnPointerPressed(object sender, PointerRoutedEventArgs e)
-        {
-            var properties = e.GetCurrentPoint(Content).Properties;
-
-            if (properties.IsLeftButtonPressed)
-            {
-                var hwnd = WindowNative.GetWindowHandle(this);
-                ReleaseCapture();
-                SendMessage(hwnd, WM_NCLBUTTONDOWN, (IntPtr)HTCAPTION, IntPtr.Zero);
             }
         }
     }
