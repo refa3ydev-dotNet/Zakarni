@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="Assets/Zakarni.ico" alt="Zakarni Logo" width="120" height="120" />
+  <img src="Assets/Zakarni.svg" alt="Zakarni Logo" width="120" height="120" />
   
   # Zakarni (ذكرني)
 
@@ -29,28 +29,27 @@ Whether you need precise prayer times, a quick way to read the Quran, daily Athk
 ## 🚀 Features
 
 * 🕌 **Accurate Prayer Times:** Automatically calculates prayer times based on your geographical location with support for various calculation methods and Madhabs.
-* ⏱️ **Floating Widget & System Tray:** A discreet, always-on-top floating widget that shows the next prayer and countdown. The app can minimize to the system tray to run quietly in the background.
+* ⏱️ **Floating Widget & System Tray:** A small widget shows the next prayer and the time left, and opens up now and then to show a thikr or dua. The app keeps running quietly in the system tray.
 * 📖 **Quran Reader (المصحف):** Read the Holy Quran seamlessly within the app with a dedicated reading mode.
 * 📿 **Daily Athkar (الأذكار):** Access morning, evening, and post-prayer supplications easily.
 * ✅ **Islamic Task Manager:** Keep track of your daily religious goals and habits.
 * 🔔 **Adhan & Notifications:** Audio Adhan alerts and desktop notifications before and at prayer times.
-* 🌓 **Beautiful Theming:** Full support for Windows Light and Dark modes, utilizing Mica backdrops and Acrylic materials for a premium feel.
-* 🌍 **Bilingual Support:** Fully localized in both Arabic (RTL) and English (LTR). 
+* 🌓 **A Living Sky:** The app and widget show a realistic sky that follows the sun and moon where you are, with light and dark themes for the other pages.
+* 🌍 **Bilingual Support:** Fully localized in Arabic (RTL) and English (LTR), and you can switch without restarting.
 
 ## 📸 Screenshots
 
-*(Replace these placeholders with actual screenshots of your application)*
-
-| Dashboard (Dark Mode) | Quran Reader |
+| Today | Today in Arabic |
 |:---:|:---:|
-| <img src="data/Dashboard.png" alt="Dashboard" /> |
-<img src="data/Quran Reader.png" alt="Quran Reader" /> |
+| <img src="data/Dashboard.png" alt="Today page at sunset, in English" /> | <img src="data/Dashboard%20Arabic.png" alt="Today page in the morning, in Arabic" /> |
 
-| Floating Widget | Settings |
+| Quran | Athkar |
 |:---:|:---:|
-| <img src="data/floating Wedgit.png" alt="Widget" />| |
-| <img src="data/floating Wedgit-2.png" alt="Widget" /> | <img src="data/Settings.png" alt="Settings" /> |
-|<img src="data/floating Wedgit-1.png" alt="Widget" />||
+| <img src="data/Quran%20Reader.png" alt="Quran page" /> | <img src="data/Athkar.png" alt="Athkar page" /> |
+
+| Floating widget | Settings |
+|:---:|:---:|
+| <img src="data/Widget.png" alt="Widget closed, and open to show a thikr" /><br/><img src="data/Widget%20Arabic.png" alt="The same widget in Arabic" /> | <img src="data/Settings.png" alt="Settings page" /> |
 
 ## 🛠️ Tech Stack
 
@@ -60,6 +59,7 @@ Whether you need precise prayer times, a quick way to read the Quran, daily Athk
 * **Architecture:** MVVM (Model-View-ViewModel) via `CommunityToolkit.Mvvm`
 * **Dependency Injection:** `Microsoft.Extensions.DependencyInjection`
 * **Key Libraries:**
+  * `ComputeSharp` (Draws the sky on the graphics card)
   * `H.NotifyIcon` (For System Tray functionality)
   * `Adhan.cs` (For prayer time calculations)
 
@@ -67,6 +67,5 @@ Whether you need precise prayer times, a quick way to read the Quran, daily Athk
 * Windows 10 (Version 1809 or later) or Windows 11.
 
 ### How to Download
-1. Go to the [Releases page](https://github.com/refa3ydev-dotNet/Zakarni/releases/tag/Zakarni_v1.1.0).              │
-2. Download the latest `Zakarni.zip` or `.exe` installer.           │
-3. Extract the contents (if zip) and run `Zakarni.UI.exe`.   
+1. Open the [latest release](https://github.com/refa3ydev-dotNet/Zakarni/releases/latest).
+2. Download the `Zakarni-Setup` file and run it. It installs over an older version and keeps your settings.
