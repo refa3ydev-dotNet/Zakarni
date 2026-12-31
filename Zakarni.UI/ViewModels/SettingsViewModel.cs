@@ -33,6 +33,10 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private int _themeModeIndex;
     [ObservableProperty] private int _widgetSideIndex;
     [ObservableProperty] private int _languageIndex;
+    [ObservableProperty] private int _thikrIndex;
+
+    /// <summary>Minutes between thikrs, in the order of the list on the page. 0 turns them off.</summary>
+    private static readonly int[] ThikrMinutes = { 0, 5, 10, 15, 30, 60 };
 
     public SettingsViewModel(ISettingsService settings, IPrayerTimeService prayerService)
     {
@@ -57,6 +61,9 @@ public partial class SettingsViewModel : ObservableObject
         ThemeModeIndex = (int)settings.ThemeMode;
         WidgetSideIndex = (int)settings.WidgetSide;
         LanguageIndex = (int)settings.CurrentLanguage;
+        ThikrIndex = settings.PrayForProphetEnabled
+            ? Math.Max(1, Array.FindLastIndex(ThikrMinutes, m => m <= settings.PrayForProphetIntervalMinutes))
+            : 0;
     }
 
     public void Save()
@@ -81,6 +88,8 @@ public partial class SettingsViewModel : ObservableObject
         _settings.ThemeMode = (Zakarni.Core.Models.ThemeMode)ThemeModeIndex;
         _settings.WidgetSide = (Zakarni.Core.Models.WidgetSide)WidgetSideIndex;
         _settings.CurrentLanguage = (Zakarni.Core.Models.Language)LanguageIndex;
+        _settings.PrayForProphetEnabled = ThikrIndex > 0;
+        if (ThikrIndex > 0) _settings.PrayForProphetIntervalMinutes = ThikrMinutes[ThikrIndex];
 
         _settings.Save();
         
@@ -101,6 +110,7 @@ public partial class SettingsViewModel : ObservableObject
         KeepFloatingWidgetAlwaysOnTop = true;
         ThemeModeIndex = 0;
         WidgetSideIndex = 0;
+        ThikrIndex = Array.IndexOf(ThikrMinutes, 30);
     }
 
     // Map ComboBox index → CalculationMethod enum (ordered as in XAML)

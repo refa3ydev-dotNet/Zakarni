@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Net.Http;
@@ -39,9 +40,12 @@ public partial class QuranViewModel : ObservableObject
     private QuranAyah? _activeAyah;
 
     [ObservableProperty]
-    private bool _isSidePanelOpen;
+    private string _searchText = string.Empty;
 
-    public string SelectedSurahName => SelectedSurah?.Name ?? string.Empty;
+    [ObservableProperty]
+    private IReadOnlyList<QuranSurah> _filteredSurahs = Array.Empty<QuranSurah>();
+
+    public bool HasNoMatches => HasNoError && Surahs.Count > 0 && FilteredSurahs.Count == 0;
 
     public bool HasError => !string.IsNullOrEmpty(ErrorMessage);
     public bool HasNoError => !HasError && !IsLoading;
@@ -74,6 +78,7 @@ public partial class QuranViewModel : ObservableObject
                 Surahs.Add(surah);
             }
             SelectedSurah = Surahs.FirstOrDefault();
+            Filter();
         }
 
         IsLoading = false;
@@ -81,10 +86,22 @@ public partial class QuranViewModel : ObservableObject
         OnPropertyChanged(nameof(HasNoError));
     }
 
-    partial void OnSelectedSurahChanged(QuranSurah? value)
+    partial void OnSearchTextChanged(string value) => Filter();
+
+    private void Filter()
     {
-        OnPropertyChanged(nameof(SelectedSurahName));
+        var query = Normalize(SearchText);
+        FilteredSurahs = Surahs.Where(s => query.Length == 0
+            || Normalize(s.Name).Contains(query)
+            || Normalize(s.EnglishName).Contains(query)
+            || s.Number.ToString() == query).ToList();
+        OnPropertyChanged(nameof(HasNoMatches));
     }
+
+    /// <summary>Lets "الاسراء" find "الإسراء" and "fatiha" find "Al-Faatiha".</summary>
+    private static string Normalize(string text) => Loc.PlainArabic(text).ToLowerInvariant()
+        .Replace('أ', 'ا').Replace('إ', 'ا').Replace('آ', 'ا').Replace('ى', 'ي').Replace('ة', 'ه')
+        .Replace("aa", "a").Replace("-", "").Replace(" ", "").Replace("'", "");
 
     /// <summary>
     /// Fetches Tafsir/Translation and Audio URLs for the specified Surah from AlQuran.cloud API
@@ -132,12 +149,12 @@ public partial class QuranViewModel : ObservableObject
             }
             else
             {
-                ReadingErrorMessage = "Failed to parse detailed Surah data from API.";
+                ReadingErrorMessage = Loc.T("تعذّر تحميل الترجمة والتلاوة. جرّب تاني بعد شوية.", "The translation and recitation could not be loaded. Try again shortly.");
             }
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            ReadingErrorMessage = $"Network error fetching details: {ex.Message}";
+            ReadingErrorMessage = Loc.T("الترجمة والتلاوة محتاجين إنترنت. اتأكد من الاتصال وافتح السورة تاني.", "Translation and recitation need the internet. Check your connection and open the surah again.");
         }
         finally
         {
