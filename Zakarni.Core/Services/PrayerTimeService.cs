@@ -31,8 +31,9 @@ public class PrayerTimeService : IPrayerTimeService
 
         try
         {
-            var url = $"https://api.aladhan.com/v1/timings/{date:dd-MM-yyyy}" +
-                      $"?latitude={location.Latitude}&longitude={location.Longitude}" +
+            // Invariant: an Arabic culture would write Hijri dates or its own decimal separators here
+            var url = FormattableString.Invariant($"https://api.aladhan.com/v1/timings/{date:dd-MM-yyyy}") +
+                      FormattableString.Invariant($"?latitude={location.Latitude}&longitude={location.Longitude}") +
                       $"&method={methodId}&school={school}";
 
             var response = await _http.GetStringAsync(url);

@@ -1,209 +1,116 @@
+using Microsoft.UI;
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.Extensions.DependencyInjection;
+using Windows.Graphics;
+using Zakarni.UI.Sky;
 
 namespace Zakarni.UI
 {
     public sealed partial class MainWindow : Window
     {
-        public ViewModels.MainViewModel ViewModel { get; }
-        public ViewModels.SettingsViewModel SettingsVM { get; }
-        public ViewModels.QuranViewModel QuranVM { get; }
-        public ViewModels.TodoViewModel TodoVM { get; }
-        public ViewModels.AthkarViewModel AthkarVM { get; }
-
-        private readonly int _minWidth = 1100;
-        private readonly int _minHeight = 680;
-        private readonly int _maxWidth = 1100;
+        private const int DefaultWidth = 1280, DefaultHeight = 860, MinWidth = 980, MinHeight = 680;
+        private string _page = "Home";
 
         public MainWindow()
         {
-            // IMPORTANT: Initialize ViewModels BEFORE InitializeComponent for safe x:Bind resolution
-            try
-            {
-                if (App.Services == null) throw new System.Exception("App Services not initialized.");
-                
-                ViewModel = App.Services.GetRequiredService<ViewModels.MainViewModel>();
-                SettingsVM = App.Services.GetRequiredService<ViewModels.SettingsViewModel>();
-                QuranVM = App.Services.GetRequiredService<ViewModels.QuranViewModel>();
-                TodoVM = App.Services.GetRequiredService<ViewModels.TodoViewModel>();
-                AthkarVM = App.Services.GetRequiredService<ViewModels.AthkarViewModel>();
-            }
-            catch (System.Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"DI Error in MainWindow: {ex.Message}");
-                // Provide empty/null safe fallbacks if possible or rethrow if fatal
-                throw;
-            }
+            InitializeComponent();
 
-            this.InitializeComponent();
-            this.Title = "Zakarni";
-            
-            // Safe backdrop initialization
-            try { this.SystemBackdrop = new MicaBackdrop(); } catch { }
-            
-            // 1. Set Default Window Size
-            this.AppWindow.Resize(new Windows.Graphics.SizeInt32(_minWidth, _minHeight));
+            var icon = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "Zakarni.ico");
+            if (System.IO.File.Exists(icon)) AppWindow.SetIcon(icon);
 
-            // 2. Enforce Minimum Window Size
-            this.AppWindow.Changed += AppWindow_Changed;
+            ExtendsContentIntoTitleBar = true;
+            SetTitleBar(DragArea);
+            // The strip behind the caption buttons is always dark sky, in both themes
+            var bar = AppWindow.TitleBar;
+            bar.ButtonForegroundColor = bar.ButtonHoverForegroundColor = bar.ButtonPressedForegroundColor = Colors.White;
+            bar.ButtonInactiveForegroundColor = ColorHelper.FromArgb(255, 0xCC, 0xD9, 0xE4);
+            bar.ButtonHoverBackgroundColor = ColorHelper.FromArgb(0x33, 255, 255, 255);
+            bar.ButtonPressedBackgroundColor = ColorHelper.FromArgb(0x22, 255, 255, 255);
 
-            // 3. Set Application Icon
-            try
-            {
-                var icoPath = System.IO.Path.Combine(System.AppContext.BaseDirectory, "Assets", "Zakarni.ico");
-                if (System.IO.File.Exists(icoPath))
-                {
-                    this.AppWindow.SetIcon(icoPath);
-                }
-            }
-            catch { }
+            SizeToScreen();
+            AppWindow.Closing += OnClosing;
+            Activated += (_, e) => Home.IsFront = e.WindowActivationState != WindowActivationState.Deactivated;
+            VisibilityChanged += (_, _) => UpdateSkyActivity();
+            AppWindow.Changed += (_, args) => { if (args.DidPresenterChange || args.DidVisibilityChange || args.DidSizeChange) UpdateSkyActivity(); };
 
-            // Custom Title Bar
-            this.ExtendsContentIntoTitleBar = true;
-            
-            var scheduler = App.Services.GetRequiredService<Zakarni.Core.Services.ScheduleTimerService>();
-            scheduler.ReminderTriggered += OnReminderTriggered;
-
-            this.AppWindow.Closing += AppWindow_Closing;
-
-            // Initialize navigation
-            RootNavigationView.SelectedItem = RootNavigationView.MenuItems[0];
+            ApplyLanguage();
+            HomeNav.IsChecked = true;
         }
 
-        private void AppWindow_Changed(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowChangedEventArgs args)
+        /// <summary>Re-reads every text after a language change.</summary>
+        public void ApplyLanguage()
         {
-            if (args.DidSizeChange)
+            var direction = Loc.IsArabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+            if (Root.FlowDirection != direction)
             {
-                bool needsResize = false;
-                int newWidth = sender.Size.Width;
-                int newHeight = sender.Size.Height;
+                // Remount: flipping direction in place leaves some already drawn text mirrored
+                Content = null;
+                Root.FlowDirection = direction;
+                Content = Root;
+                SetTitleBar(DragArea);
+            }
+            Title = Loc.T("ذكرني", "Zakarni");
+            Bindings.Update();
+            Home.Refresh();
+            Quran.Refresh();
+            Athkar.Refresh();
+            Habits.Refresh();
+            Settings.Refresh();
+            DrawStrip();
+        }
 
-                if (newWidth < _minWidth) { newWidth = _minWidth; needsResize = true; }
-                if (newWidth > _maxWidth) { newWidth = _maxWidth; needsResize = true; }
-                if (newHeight < _minHeight) { newHeight = _minHeight; needsResize = true; }
-
-                if (needsResize)
-                {
-                    sender.Resize(new Windows.Graphics.SizeInt32(newWidth, newHeight));
-                }
+        private void SizeToScreen()
+        {
+            double scale = App.ScaleOf(this);
+            var area = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+            int width = Math.Min((int)(DefaultWidth * scale), area.Width), height = Math.Min((int)(DefaultHeight * scale), area.Height);
+            AppWindow.MoveAndResize(new RectInt32(area.X + (area.Width - width) / 2, area.Y + (area.Height - height) / 2, width, height));
+            if (AppWindow.Presenter is OverlappedPresenter presenter)
+            {
+                presenter.PreferredMinimumWidth = Math.Min((int)(MinWidth * scale), area.Width);
+                presenter.PreferredMinimumHeight = Math.Min((int)(MinHeight * scale), area.Height);
             }
         }
 
-        private void OnReminderTriggered(string title, string message)
+        private void OnNavigate(object sender, RoutedEventArgs e)
         {
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                // Using default icon to avoid compilation errors with NotificationIcon/GuidanceIcon
-                App.TrayIcon?.ShowNotification(title, message);
-            });
+            _page = (string)((FrameworkElement)sender).Tag;
+            Home.Visibility = Show("Home");
+            Pages.Visibility = _page == "Home" ? Visibility.Collapsed : Visibility.Visible;
+            Quran.Visibility = Show("Quran");
+            Athkar.Visibility = Show("Athkar");
+            Habits.Visibility = Show("Habits");
+            Settings.Visibility = Show("Settings");
+            if (_page == "Athkar") Athkar.Refresh(); // a new day clears the counts
+            UpdateSkyActivity();
+            DrawStrip();
+
+            Visibility Show(string page) => _page == page ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private void OnNavigationItemInvoked(Microsoft.UI.Xaml.Controls.NavigationView sender, Microsoft.UI.Xaml.Controls.NavigationViewItemInvokedEventArgs args)
+        private void UpdateSkyActivity()
         {
-            if (args.IsSettingsInvoked)
-            {
-                NavigateTo("settings");
-            }
-            else if (args.InvokedItemContainer is Microsoft.UI.Xaml.Controls.NavigationViewItem item)
-            {
-                var tag = item.Tag?.ToString();
-                if (tag != null) NavigateTo(tag);
-            }
+            bool minimized = AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
+            Home.IsLive = _page == "Home" && AppWindow.IsVisible && !minimized;
         }
 
-        private void OnSettingsNavClick(object sender, RoutedEventArgs e)
+        private void OnStripSizeChanged(object sender, SizeChangedEventArgs e) => DrawStrip();
+
+        private void DrawStrip()
         {
-            RootNavigationView.SelectedItem = RootNavigationView.SettingsItem;
-            NavigateTo("settings");
+            if (Pages.Visibility == Visibility.Collapsed || Pages.ActualWidth < 1) return;
+            var home = Home.ViewModel;
+            StripSky.Source = SkyImage.Render((int)Pages.ActualWidth, 88, (w, h) => home.Day.Shader(w, h, home.Hour, 40, horizon: -0.3, zoom: 1.6f));
         }
 
-        private void NavigateTo(string tag)
+        private void OnClosing(AppWindow sender, AppWindowClosingEventArgs args)
         {
-            HomeView.Visibility = tag == "home" ? Visibility.Visible : Visibility.Collapsed;
-            QuranView.Visibility = tag == "quran" ? Visibility.Visible : Visibility.Collapsed;
-            TodoView.Visibility = tag == "todo" ? Visibility.Visible : Visibility.Collapsed;
-            AthkarView.Visibility = tag == "athkar" ? Visibility.Visible : Visibility.Collapsed;
-            SettingsView.Visibility = tag == "settings" ? Visibility.Visible : Visibility.Collapsed;
-        }
-
-        private void NavigateToHome() => NavigateTo("home");
-        private void NavigateToSettings() => NavigateTo("settings");
-
-        public Visibility ConvertBoolToVisibility(bool isVisible) => isVisible ? Visibility.Visible : Visibility.Collapsed;
-        public Visibility ConvertInvertedBoolToVisibility(bool isVisible) => !isVisible ? Visibility.Visible : Visibility.Collapsed;
-
-        private void OnViewFullSchedule(object sender, RoutedEventArgs e)
-        {
-            // Scroll to the Today's Schedule section using BringIntoView
-            TodayScheduleSection.StartBringIntoView();
-        }
-
-        private void AppWindow_Closing(Microsoft.UI.Windowing.AppWindow sender,
-            Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
-        {
-            var settings = App.Services.GetRequiredService<Core.Interfaces.ISettingsService>();
-            
-            // NEVER let the window actually close in WinUI 3 unless the whole app is exiting, 
-            // as recreating a window on the same thread causes black screens and crashes.
+            // Closing always falls back to the widget; the window is kept because WinUI cannot safely recreate it
             args.Cancel = true;
-            this.AppWindow.Hide();
-
-            if (settings.MinimizeToTray)
-            {
-                // Show floating widget as a mini-dashboard
-                App.ShowFloatingWidget();
-            }
-            else
-            {
-                // If MinimizeToTray is false, we might want to exit the app or still show the widget.
-                // Given the app's widget-centric design, showing the widget is the safest fallback.
-                App.ShowFloatingWidget();
-            }
-        }
-
-        public Microsoft.UI.Xaml.Media.Brush GetCardBackground(bool isActive) =>
-            isActive ? (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["BrandAccentBrush"] : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardBackgroundBrush"];
-
-        public Microsoft.UI.Xaml.Media.Brush GetCardBorder(bool isActive) =>
-            isActive ? (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["BrandAccentBrush"] : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["CardBorderBrush"];
-
-        public Microsoft.UI.Xaml.Media.Brush GetCardForeground(bool isActive) =>
-            isActive ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, 0, 61, 50)) : (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
-
-        private void OnDeleteTask(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button btn && btn.DataContext is Core.Models.TodoItem item)
-            {
-                TodoVM.DeleteTaskCommand.Execute(item);
-            }
-        }
-
-        private void OnOpenReadingMode(object sender, RoutedEventArgs e)
-        {
-            if (QuranVM.SelectedSurah != null)
-            {
-                var readingWindow = new QuranReadingWindow(QuranVM.SelectedSurah);
-                readingWindow.Activate();
-            }
-        }
-
-        private void OnSaveSettings(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
-        {
-            SettingsVM.Save();
-            App.ApplyTheme(this);
-            if (App.FloatingWidget != null) App.ApplyTheme(App.FloatingWidget);
-            
-            // Update FlowDirection for RTL support
-            var settings = App.Services.GetRequiredService<Core.Interfaces.ISettingsService>();
-            if (this.Content is FrameworkElement root)
-            {
-                root.FlowDirection = settings.CurrentLanguage == Core.Models.Language.Arabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-            }
-
-            RootNavigationView.SelectedItem = RootNavigationView.MenuItems[0];
-            NavigateToHome();
+            Quran.Pause();
+            AppWindow.Hide();
+            App.ShowFloatingWidget();
         }
     }
 }

@@ -57,30 +57,21 @@ namespace Zakarni.UI
             var settings = Services.GetRequiredService<ISettingsService>();
             settings.Load();
 
-            SetLanguage(settings.CurrentLanguage);
+            Loc.IsArabic = settings.CurrentLanguage == Language.Arabic;
 
             // Start background scheduler
             var timer = Services.GetRequiredService<ScheduleTimerService>();
             _ = timer.StartAsync();
         }
 
-        private void SetLanguage(Language language)
-        {
-            var culture = language == Language.Arabic ? "ar-SA" : "en-US";
-            
-            var resourceManager = new Microsoft.Windows.ApplicationModel.Resources.ResourceManager();
-            var resourceContext = resourceManager.CreateResourceContext();
-            resourceContext.QualifierValues["Language"] = culture;
-            
-            System.Threading.Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo(culture);
-            System.Threading.Thread.CurrentThread.CurrentUICulture = new System.Globalization.CultureInfo(culture);
-        }
-
         protected override void OnLaunched(LaunchActivatedEventArgs args)
         {
             UIDispatcher = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
             InitializeTrayIcon();
-            
+
+            Services.GetRequiredService<ScheduleTimerService>().ReminderTriggered += (title, message) =>
+                UIDispatcher.TryEnqueue(() => TrayIcon?.ShowNotification(title, message));
+
             // On startup, we show the Floating Widget
             ShowFloatingWidget();
         }
@@ -102,27 +93,50 @@ namespace Zakarni.UI
             }
             catch { }
 
-            // Context Menu
+            BuildTrayMenu();
+            TrayIcon.LeftClickCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => ToggleMainWindow());
+            TrayIcon.ForceCreate(); // Initialize tray
+        }
+
+        private static void BuildTrayMenu()
+        {
             var menu = new MenuFlyout();
 
-            var toggleMainItem = new MenuFlyoutItem { Text = "Show / Hide Dashboard" };
+            var toggleMainItem = new MenuFlyoutItem { Text = Loc.T("إظهار أو إخفاء ذكرني", "Show or hide Zakarni") };
             toggleMainItem.Click += (s, e) => ToggleMainWindow();
-            
-            var toggleWidgetItem = new MenuFlyoutItem { Text = "Show / Hide Floating Widget" };
+
+            var toggleWidgetItem = new MenuFlyoutItem { Text = Loc.T("إظهار أو إخفاء الودجت", "Show or hide the widget") };
             toggleWidgetItem.Click += (s, e) => ToggleFloatingWidget();
-            
-            var exitItem = new MenuFlyoutItem { Text = "Exit Zakarni" };
+
+            var exitItem = new MenuFlyoutItem { Text = Loc.T("إغلاق ذكرني", "Exit Zakarni") };
             exitItem.Click += (s, e) => ExitApplication();
 
             menu.Items.Add(toggleMainItem);
             menu.Items.Add(toggleWidgetItem);
             menu.Items.Add(new MenuFlyoutSeparator());
             menu.Items.Add(exitItem);
-
-            TrayIcon.ContextFlyout = menu;
-            TrayIcon.LeftClickCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => ToggleMainWindow());
-            TrayIcon.ForceCreate(); // Initialize tray
+            TrayIcon!.ContextFlyout = menu;
         }
+
+        /// <summary>Applies saved settings to everything already on screen.</summary>
+        public static void ApplySettings()
+        {
+            var settings = Services.GetRequiredService<ISettingsService>();
+            Loc.IsArabic = settings.CurrentLanguage == Language.Arabic;
+            BuildTrayMenu();
+            if (MainWindow != null)
+            {
+                ApplyTheme(MainWindow);
+                MainWindow.ApplyLanguage();
+            }
+            if (FloatingWidget is PrayerFloatingWidgetWindow widget) widget.ApplySettings();
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+        /// <summary>Physical pixels per layout pixel on the window's screen.</summary>
+        public static double ScaleOf(Window window) => GetDpiForWindow(WinRT.Interop.WindowNative.GetWindowHandle(window)) / 96.0;
 
         public static void ApplyTheme(Window window)
         {
@@ -149,7 +163,6 @@ namespace Zakarni.UI
             if (FloatingWidget == null)
             {
                 FloatingWidget = new PrayerFloatingWidgetWindow();
-                ApplyTheme(FloatingWidget);
                 FloatingWidget.Closed += (s, e) => { FloatingWidget = null; };
             }
             FloatingWidget.AppWindow.Show();
@@ -196,12 +209,6 @@ namespace Zakarni.UI
                 {
                     MainWindow = new MainWindow();
                     
-                    var settings = Services.GetRequiredService<ISettingsService>();
-                    if (MainWindow.Content is FrameworkElement root)
-                    {
-                        root.FlowDirection = settings.CurrentLanguage == Language.Arabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-                    }
-
                     ApplyTheme(MainWindow);
                     
                     MainWindow.Closed += (s, e) => 
