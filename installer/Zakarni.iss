@@ -3,7 +3,7 @@
 ;   ISCC /DPublishDir=<publish folder> /DOutputDir=<output folder> installer\Zakarni.iss
 
 #define MyAppName "Zakarni"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.2.1"
 #define MyAppExeName "Zakarni.UI.exe"
 #ifndef PublishDir
   #define PublishDir "..\publish"

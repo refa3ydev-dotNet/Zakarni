@@ -9,7 +9,7 @@ namespace Zakarni.Core.Services;
 
 public class PrayerTimeService : IPrayerTimeService
 {
-    private readonly HttpClient _http = new();
+    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private PrayerTimeData? _cached;
     private DateTime _cachedDate;
     private int _cachedMethodId;

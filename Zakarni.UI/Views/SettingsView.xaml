@@ -75,7 +75,10 @@
                     <TextBlock Text="{x:Bind l:Loc.T('الأذان', 'Adhan')}" Style="{StaticResource GroupTitle}" AutomationProperties.HeadingLevel="Level2"/>
                     <Grid MinHeight="58" ColumnSpacing="16" BorderBrush="{ThemeResource LineBrush}" BorderThickness="0,0,0,1">
                         <TextBlock Text="{x:Bind l:Loc.T('مستوى الصوت', 'Volume')}" Style="{StaticResource BodyText}" VerticalAlignment="Center"/>
-                        <Slider Value="{x:Bind ViewModel.Volume, Mode=TwoWay}" Minimum="0" Maximum="100" Width="230" AutomationProperties.Name="{x:Bind l:Loc.T('مستوى الصوت', 'Volume')}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button x:Name="ListenButton" Click="OnListen" Style="{StaticResource OutlineButton}" VerticalAlignment="Center"/>
+                            <Slider Value="{x:Bind ViewModel.Volume, Mode=TwoWay}" ValueChanged="OnVolumeChanged" Minimum="0" Maximum="100" Width="190" AutomationProperties.Name="{x:Bind l:Loc.T('مستوى الصوت', 'Volume')}" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </Grid>
                     <TextBlock Text="{x:Bind l:Loc.T('تشغيل الأذان لصلاة', 'Play the adhan for')}" Style="{StaticResource BodyText}" Margin="0,14,0,4"/>
                     <StackPanel Orientation="Horizontal" Spacing="18">

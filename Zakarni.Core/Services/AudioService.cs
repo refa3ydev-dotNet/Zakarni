@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Threading.Tasks;
 using Windows.Media.Core;
 using Windows.Media.Playback;
@@ -8,50 +9,65 @@ namespace Zakarni.Core.Services;
 
 public class AudioService : IAudioService
 {
-    private readonly MediaPlayer _mediaPlayer;
+    // Two players, so a notification sound cannot replace an adhan that is playing
+    private readonly MediaPlayer _adhan = new();
+    private readonly MediaPlayer _notice = new();
+
+    public bool IsAdhanPlaying { get; private set; }
+    public event Action? AdhanChanged;
 
     public AudioService()
     {
-        _mediaPlayer = new MediaPlayer();
+        // Keeps media keys and other players from pausing the adhan
+        _adhan.CommandManager.IsEnabled = false;
+        _notice.CommandManager.IsEnabled = false;
+        _adhan.MediaEnded += (_, _) => SetPlaying(false);
+        _adhan.MediaFailed += (_, _) => SetPlaying(false);
     }
 
     public Task PlayAdhanAsync()
     {
-        // Prevent overlapping audio if already playing
-        if (_mediaPlayer.PlaybackSession.PlaybackState == MediaPlaybackState.Playing)
-        {
-            return Task.CompletedTask;
-        }
-
         try
         {
-            // Resolve the absolute path to the deployed asset
-            string filePath = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "allah akbar.mp3");
-            if (System.IO.File.Exists(filePath))
+            string filePath = Path.Combine(AppContext.BaseDirectory, "Assets", "allah akbar.mp3");
+            if (File.Exists(filePath))
             {
-                var uri = new Uri(filePath, UriKind.Absolute);
-                _mediaPlayer.Source = MediaSource.CreateFromUri(uri);
-                _mediaPlayer.Play();
+                _notice.Pause();
+                SetPlaying(true);
+                _adhan.Source = MediaSource.CreateFromUri(new Uri(filePath, UriKind.Absolute));
+                _adhan.Play();
             }
         }
-        catch { /* Silently fallback if audio hardware is unavailable */ }
-        
+        catch { SetPlaying(false); /* No usable audio hardware */ }
+
         return Task.CompletedTask;
     }
 
     public Task PlayNotificationSoundAsync()
     {
-        // Using a common Windows notification sound URI
-        var uri = new Uri("ms-winsoundevent:Notification.Default");
-        _mediaPlayer.Source = MediaSource.CreateFromUri(uri);
-        _mediaPlayer.Play();
+        if (IsAdhanPlaying) return Task.CompletedTask;
+        try
+        {
+            _notice.Source = MediaSource.CreateFromUri(new Uri("ms-winsoundevent:Notification.Default"));
+            _notice.Play();
+        }
+        catch { /* No usable audio hardware */ }
+
         return Task.CompletedTask;
     }
 
-    public void StopAdhan() { _mediaPlayer.Pause(); }
-
-    public void SetVolume(double volume)
+    public void StopAdhan()
     {
-        _mediaPlayer.Volume = Math.Clamp(volume, 0.0, 1.0);
+        _adhan.Pause();
+        SetPlaying(false);
+    }
+
+    public void SetVolume(double volume) => _adhan.Volume = Math.Clamp(volume, 0.0, 1.0);
+
+    private void SetPlaying(bool playing)
+    {
+        if (IsAdhanPlaying == playing) return;
+        IsAdhanPlaying = playing;
+        AdhanChanged?.Invoke();
     }
 }

@@ -13,7 +13,7 @@ public class ScheduleTimerService
     private readonly IAudioService _audioService;
     private readonly ISettingsService _settings;
     private PeriodicTimer? _timer;
-    private DateTime? _lastTriggeredPrayer;
+    private DateTime _lastCheck = DateTime.Now, _checkedFrom = DateTime.Now;
     private DateTime _lastDate;
     private bool _muteNextAdhan = false;
 
@@ -65,7 +65,6 @@ public class ScheduleTimerService
             {
                 _prayerService.InvalidateCache();
                 _lastDate = now.Date;
-                _lastTriggeredPrayer = null;
             }
 
             try
@@ -74,6 +73,8 @@ public class ScheduleTimerService
                     now, location, _settings.CalculationMethod, _settings.Madhab);
 
                 Tick?.Invoke(times);
+
+                (_checkedFrom, _lastCheck) = (_lastCheck, now);
 
                 // Check each adhan-eligible prayer
                 CheckAndPlay(now, times, PrayerName.Fajr);
@@ -89,6 +90,13 @@ public class ScheduleTimerService
         }
     }
 
+    /// <summary>
+    /// True once, on the first check after a time passes, so a late or skipped check does not miss it.
+    /// Not when the PC wakes long after.
+    /// </summary>
+    private bool JustReached(DateTime target, DateTime now) =>
+        _checkedFrom < target && target <= now && now - target < TimeSpan.FromMinutes(2);
+
     private void CheckReminders(DateTime now, PrayerTimeData times)
     {
         // 1. Thikr and duas
@@ -103,7 +111,7 @@ public class ScheduleTimerService
         }
 
         // 2. Morning Athkar (At Sunrise)
-        if (_settings.MorningAthkarEnabled && now.Hour == times.Sunrise.Hour && now.Minute == times.Sunrise.Minute && now.Second == 0)
+        if (_settings.MorningAthkarEnabled && JustReached(times.Sunrise, now))
         {
             var title = _settings.CurrentLanguage == Language.Arabic ? "أذكار الصباح" : "Morning Athkar";
             var msg = _settings.CurrentLanguage == Language.Arabic ? "حان وقت أذكار الصباح" : "Time for Morning Athkar";
@@ -112,7 +120,7 @@ public class ScheduleTimerService
         }
 
         // 3. Evening Athkar (At Maghrib)
-        if (_settings.EveningAthkarEnabled && now.Hour == times.Maghrib.Hour && now.Minute == times.Maghrib.Minute && now.Second == 0)
+        if (_settings.EveningAthkarEnabled && JustReached(times.Maghrib, now))
         {
             var title = _settings.CurrentLanguage == Language.Arabic ? "أذكار المساء" : "Evening Athkar";
             var msg = _settings.CurrentLanguage == Language.Arabic ? "حان وقت أذكار المساء" : "Time for Evening Athkar";
@@ -144,18 +152,20 @@ public class ScheduleTimerService
     private void CheckAndPlay(DateTime now, PrayerTimeData times, PrayerName prayer)
     {
         var target = times.TimeFor(prayer);
-        if (now.Hour == target.Hour && now.Minute == target.Minute && now.Second == 0)
+        if (JustReached(target, now))
         {
-            // Don't re-trigger the same prayer
-            if (_lastTriggeredPrayer.HasValue &&
-                _lastTriggeredPrayer.Value.Hour == target.Hour &&
-                _lastTriggeredPrayer.Value.Minute == target.Minute)
-                return;
-
-            _lastTriggeredPrayer = now;
             PrayerTriggered?.Invoke(prayer);
 
-            // 1. Notify that prayer time has arrived
+            // The adhan starts first, so the notifications below stay silent while it plays
+            bool muted = _muteNextAdhan;
+            _muteNextAdhan = false;
+            if (!muted && _settings.AdhanEnabled.GetValueOrDefault(prayer, true))
+            {
+                _audioService.SetVolume(_settings.AdhanVolume);
+                _audioService.PlayAdhanAsync();
+            }
+
+            // Notify that prayer time has arrived
             bool isArabic = _settings.CurrentLanguage == Language.Arabic;
             var title = isArabic ? "حان وقت الصلاة" : "Prayer Time";
             var msg = isArabic ? $"حان الآن موعد أذان {GetLocalizedPrayer(prayer.ToString(), isArabic)}" : $"It is now time for {prayer.ToString()}";
@@ -168,18 +178,6 @@ public class ScheduleTimerService
                 var athkarMsg = isArabic ? "لا تنس أذكار ما بعد الصلاة" : "Don't forget After Prayer Athkar";
                 TriggerReminder(athkarTitle, athkarMsg);
             }
-
-            // Check per-prayer + mute settings
-            if (_muteNextAdhan)
-            {
-                _muteNextAdhan = false;
-                return;
-            }
-
-            if (_settings.AdhanEnabled.TryGetValue(prayer, out var enabled) && !enabled)
-                return;
-
-            _audioService.PlayAdhanAsync();
         }
     }
 }
